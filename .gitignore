@@ -33,6 +33,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# private assets (photos & music)
+/src/config/private-data.ts
+/public/image/*
+!/public/image/.gitkeep
+/public/music/*
+!/public/music/.gitkeep
+
 # vercel
 .vercel
 

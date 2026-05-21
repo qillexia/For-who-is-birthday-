@@ -1,65 +1,102 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback, useEffect, useRef } from "react";
+import { AnimatePresence } from "framer-motion";
+import CipherGate from "@/components/phases/CipherGate";
+import CinematicBoot from "@/components/phases/CinematicBoot";
+import TheWhy from "@/components/phases/TheWhy";
+import MemoryGallery from "@/components/phases/MemoryGallery";
+import InteractivePrompt from "@/components/phases/InteractivePrompt";
+import GrandFinale from "@/components/phases/GrandFinale";
+
+type Phase = 0 | 1 | 2 | 3 | 4 | 5;
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const [phase, setPhase] = useState<Phase>(0);
+  const [isMounted, setIsMounted] = useState(false);
+  const isPopState = useRef(false);
+
+  // Initialize: restore from history state or sessionStorage, then replace current entry
+  useEffect(() => {
+    let initialPhase: Phase = 0;
+
+    // 1) Check if browser history state has a phase (e.g. forward/back into the page)
+    if (window.history.state?.phase != null) {
+      initialPhase = window.history.state.phase as Phase;
+    } else {
+      // 2) Fallback to sessionStorage
+      try {
+        const saved = sessionStorage.getItem("surprise_phase");
+        if (saved) {
+          initialPhase = parseInt(saved, 10) as Phase;
+        }
+      } catch (e) {
+        console.warn("sessionStorage not available:", e);
+      }
+    }
+
+    setPhase(initialPhase);
+
+    // Replace the current history entry so it has the correct phase state
+    window.history.replaceState({ phase: initialPhase }, "");
+
+    setIsMounted(true);
+  }, []);
+
+  // Listen for back/forward navigation
+  useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      if (event.state?.phase != null) {
+        isPopState.current = true;
+        const targetPhase = event.state.phase as Phase;
+        setPhase(targetPhase);
+        try {
+          sessionStorage.setItem("surprise_phase", targetPhase.toString());
+        } catch (e) {
+          console.warn("Failed to save phase:", e);
+        }
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const advance = useCallback(() => {
+    setPhase((p) => {
+      const nextPhase = Math.min(p + 1, 5) as Phase;
+
+      // Push a new history entry for the new phase
+      window.history.pushState({ phase: nextPhase }, "");
+
+      try {
+        sessionStorage.setItem("surprise_phase", nextPhase.toString());
+      } catch (e) {
+        console.warn("Failed to save phase:", e);
+      }
+      return nextPhase;
+    });
+  }, []);
+
+  // Prevent hydration mismatch
+  if (!isMounted) {
+    return (
+      <main className="relative min-h-dvh overflow-hidden flex items-center justify-center" style={{ background: "#050510" }}>
+        <div className="text-white/30 text-xs font-mono tracking-widest uppercase">Initializing...</div>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="relative min-h-dvh overflow-hidden" style={{ background: "#050510" }}>
+      <AnimatePresence mode="wait">
+        {phase === 0 && <CipherGate key="cipher" onUnlock={advance} />}
+        {phase === 1 && <CinematicBoot key="boot" onComplete={advance} />}
+        {phase === 2 && <TheWhy key="why" onComplete={advance} />}
+        {phase === 3 && <MemoryGallery key="gallery" onComplete={advance} />}
+        {phase === 4 && <InteractivePrompt key="prompt" onComplete={advance} />}
+        {phase === 5 && <GrandFinale key="finale" />}
+      </AnimatePresence>
+    </main>
   );
 }
